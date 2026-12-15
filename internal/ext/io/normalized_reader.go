@@ -20,6 +20,11 @@ func (n *NormalizeLineEndingReader) Read(p []byte) (int, error) {
 	for i < len(p) {
 		b, err := n.readNormalizedByte()
 		if err != nil {
+			// io.Reader callers (bufio, encoding/csv) compare with == io.EOF,
+			// so EOF must not be wrapped. Wrap only real errors.
+			if err == io.EOF {
+				return i, io.EOF
+			}
 			return i, errors.WithStack(err)
 		}
 		p[i] = b
@@ -38,6 +43,9 @@ func (n *NormalizeLineEndingReader) Seek(offset int64, whence int) (int64, error
 func (n *NormalizeLineEndingReader) readNormalizedByte() (byte, error) {
 	nRead, err := n.Reader.Read(n.buf[:])
 	if err != nil {
+		if err == io.EOF {
+			return 0, io.EOF
+		}
 		return 0, errors.WithStack(err)
 	}
 	if nRead == 0 {
